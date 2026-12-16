@@ -1,36 +1,54 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Flux
 
-## Getting Started
+**Live demo:** _add your Vercel URL here_
 
-First, run the development server:
+Flux is a personal finance dashboard. It tracks transactions and budgets and turns monthly spending into interactive 3D views.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+![stack](https://img.shields.io/badge/React-19-61dafb) ![ts](https://img.shields.io/badge/TypeScript-5-3178c6) ![three](https://img.shields.io/badge/Three.js-R3F-black) ![apollo](https://img.shields.io/badge/Apollo-GraphQL-311c87)
+
+## Features
+
+- **3D 12-month trend**: income and spending bars for each month, built with Three.js / React Three Fiber. You can orbit, zoom, hover for amounts and click a month to open it.
+- **3D category ring**: an extruded donut for the selected month. Slice height shows how much was spent, and clicking a slice filters the transaction list.
+- **Budgets**: a limit for each category, editable inline, with progress bars that warn as you get close and show how far over you are.
+- **Transactions**: search, filter by category, paginate, add and delete. Every change runs through GraphQL mutations and updates every view.
+- **Performance**: the Three.js scene is code-split with `next/dynamic` and loads only on the dashboard. Apollo's normalized `InMemoryCache` (cache-and-network → cache-first) keeps month switching instant.
+
+## Architecture
+
+```
+app/
+  page.tsx               landing page
+  dashboard/page.tsx     dashboard (client, wrapped in ApolloProvider)
+  api/graphql/route.ts   Apollo Server 5 running as a Node.js route handler
+lib/graphql/
+  schema.ts              typeDefs + resolvers (queries, mutations, aggregation)
+  seed.ts                deterministic 12-month demo data generator
+lib/queries.ts           typed GraphQL documents used by the client
+components/three/        React Three Fiber scenes
+components/dashboard/    stats, budgets, transactions UI
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The GraphQL API runs in the same Next.js deployment, so a single free Vercel project hosts the frontend and the backend together. Each visitor gets an isolated in-memory demo dataset, keyed by a session id stored in `localStorage`. Visitors can't see each other's changes, and the data resets when the server restarts.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Try the API: `POST /api/graphql`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```graphql
+query {
+  monthlySummary { month income expenses net }
+  categoryBreakdown(month: "2026-12") { category total }
+}
+```
 
-## Learn More
+## Run locally
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm install
+npm run dev      # http://localhost:3000
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deploy (free)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Sign in at [vercel.com](https://vercel.com) with GitHub.
+2. Choose **Add New → Project**, import `flux-app`, and keep the default settings.
+3. Click **Deploy**. You'll get a URL like `flux-app-xxxx.vercel.app`. You can rename it under Settings → Domains.

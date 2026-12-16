@@ -1,17 +1,12 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import Navbar from "../components/Navbar";
 
-const geistSans = Geist({
+const geistSans = localFont({
   variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  src: "../public/fonts/Inter.ttf",
+  display: "swap",
 });
 
 const justSans = localFont({
@@ -33,7 +28,7 @@ const justSans = localFont({
 
 export const metadata: Metadata = {
   title: "Flux | Money Made Simple",
-  description: "A simple and efficient way to send money",
+  description: "Personal finance dashboard with 3D spending insights: transactions, budgets and category breakdowns.",
 };
 
 export default function RootLayout({
@@ -44,7 +39,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${justSans.variable} antialiased`}
+        className={`${geistSans.variable} ${justSans.variable} antialiased`}
       >
         <Navbar />
         {children}
