@@ -34,11 +34,20 @@ export interface PreviousPeriod {
   throughDay: number | null;
 }
 
+export interface Viewer {
+  name: string;
+  email: string;
+}
+
 export const OVERVIEW: TypedDocumentNode<
-  { months: string[]; categories: string[]; monthlySummary: MonthSummary[] },
+  { viewer: Viewer | null; months: string[]; categories: string[]; monthlySummary: MonthSummary[] },
   Record<string, never>
 > = gql`
   query Overview {
+    viewer {
+      name
+      email
+    }
     months
     categories
     monthlySummary {
@@ -133,16 +142,11 @@ export const DELETE_TRANSACTION: TypedDocumentNode<{ deleteTransaction: string }
 `;
 
 export const SET_BUDGET: TypedDocumentNode<
-  { setBudget: BudgetRow },
+  { setBudget: string },
   { category: string; limit: number }
 > = gql`
   mutation SetBudget($category: String!, $limit: Float!) {
-    setBudget(category: $category, limit: $limit) {
-      id
-      category
-      limit
-      spent
-    }
+    setBudget(category: $category, limit: $limit)
   }
 `;
 

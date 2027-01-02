@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "@apollo/client/react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ADD_TRANSACTION, DELETE_TRANSACTION, OVERVIEW, type MonthSummary, type Tx } from "@/lib/queries";
+import { ADD_TRANSACTION, DELETE_TRANSACTION, OVERVIEW, type MonthSummary, type Tx, type Viewer } from "@/lib/queries";
 import { todayISO } from "@/lib/format";
 import DashboardSkeleton from "./DashboardSkeleton";
 import TransactionDialog from "./TransactionDialog";
@@ -14,6 +14,10 @@ interface Notice {
 }
 
 interface DashboardState {
+  /** Null in the demo. */
+  viewer: Viewer | null;
+  /** True until the first transaction is added. */
+  empty: boolean;
   months: string[];
   categories: string[];
   summary: MonthSummary[];
@@ -79,12 +83,15 @@ export default function DashboardProvider({ children }: { children: ReactNode })
     [addTx, deleteTx],
   );
 
-  const months = useMemo(() => data?.months ?? [], [data]);
+  const empty = !data?.months.length;
+  const months = useMemo(() => (data?.months.length ? data.months : [todayISO().slice(0, 7)]), [data]);
   // The picked month can disappear when its last transaction is deleted.
-  const month = picked && months.includes(picked) ? picked : months.length ? startingMonth(months) : "";
+  const month = picked && months.includes(picked) ? picked : startingMonth(months);
 
   const value = useMemo<DashboardState>(
     () => ({
+      viewer: data?.viewer ?? null,
+      empty,
       months,
       categories: data?.categories ?? [],
       summary: data?.monthlySummary ?? [],
@@ -96,7 +103,7 @@ export default function DashboardProvider({ children }: { children: ReactNode })
       openForm: (tx) => setForm({ tx }),
       removeTx,
     }),
-    [data, months, month, category, removeTx],
+    [data, empty, months, month, category, removeTx],
   );
 
   if (!data) {

@@ -6,9 +6,10 @@ import { dayLabel, fmt, fmtShort, monthLabel, todayISO } from "@/lib/format";
 import CategoryIcon from "../CategoryIcon";
 import { useDashboard } from "./DashboardProvider";
 import InsightList from "./InsightList";
+import Welcome from "./Welcome";
 
 export default function InsightsView() {
-  const { month } = useDashboard();
+  const { empty, month } = useDashboard();
   const today = todayISO();
   const insights = useQuery(INSIGHTS, { variables: { month, today } });
   const outlook = useQuery(OUTLOOK, { variables: { today } });
@@ -16,6 +17,7 @@ export default function InsightsView() {
   const forecast = outlook.data?.forecast;
   const bills = outlook.data?.recurringBills ?? [];
 
+  if (empty) return <Welcome />;
   if (insights.error || outlook.error) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-xl bg-panel py-14 text-soft">

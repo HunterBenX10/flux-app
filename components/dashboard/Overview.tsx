@@ -14,6 +14,7 @@ import BudgetList, { byUsage } from "./BudgetList";
 import { useDashboard } from "./DashboardProvider";
 import InsightList from "./InsightList";
 import TransactionRow from "./TransactionRow";
+import Welcome from "./Welcome";
 
 // Three.js is the heaviest dependency, so it is split into its own chunk.
 const SpendingScene = dynamic(() => import("../three/SpendingScene"), {
@@ -32,7 +33,7 @@ function compare(now: number, before: number | undefined, prev: PreviousPeriod |
 
 export default function Overview() {
   const router = useRouter();
-  const { month, setMonth, summary, category, setCategory } = useDashboard();
+  const { empty, month, setMonth, summary, category, setCategory } = useDashboard();
   const [mode, setMode] = useState<SceneMode>("months");
   const { data, previousData } = useQuery(MONTH_DETAIL, { variables: { month, today: todayISO() } });
   const recent = useQuery(TRANSACTIONS, { variables: { month, limit: 6, offset: 0 } });
@@ -55,6 +56,8 @@ export default function Overview() {
     setCategory(c);
     router.push("/dashboard/transactions");
   };
+
+  if (empty) return <Welcome />;
 
   return (
     <div className="space-y-5">
@@ -144,7 +147,7 @@ export default function Overview() {
         </Panel>
         <Panel title="Closest to the limit" aside={<MoreLink href="/dashboard/plan">All budgets</MoreLink>}>
           <p className="mb-4 text-sm text-soft">
-            {over ? `${over} of ${budgets.length} budgets went over in ${monthLabel(month)}.` : "Every budget is within its limit."}
+            {over ? `${over} of ${budgets.length} budgets went over in ${monthLabel(month)}.` : budgets.length ? "Every budget is within its limit." : "You haven't set any budgets yet."}
           </p>
           <BudgetList budgets={[...budgets].sort(byUsage).slice(0, 5)} />
         </Panel>

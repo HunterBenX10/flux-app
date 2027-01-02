@@ -2,7 +2,8 @@ import { GraphQLError } from "graphql";
 import { guessCategory } from "../categorize";
 import { INCOME_CATEGORIES } from "../format";
 import { findInsights, findRecurring, forecastMonth } from "./analysis";
-import { CATEGORIES, monthKey, seedStore, type Goal, type Store, type Transaction } from "./seed";
+import type { Data, GoalInput, Repo, TxInput } from "./repo";
+import { CATEGORIES, type Transaction } from "./seed";
 
 export const typeDefs = /* GraphQL */ `
   enum TransactionType {
@@ -104,7 +105,14 @@ export const typeDefs = /* GraphQL */ `
     latestMonth: String
   }
 
+  type Viewer {
+    name: String!
+    email: String!
+  }
+
   type Query {
+    "The signed-in person, or null in the demo"
+    viewer: Viewer
     months: [String!]!
     categories: [String!]!
     transactions(month: String, category: String, search: String, limit: Int = 25, offset: Int = 0): TransactionPage!
@@ -143,42 +151,25 @@ export const typeDefs = /* GraphQL */ `
     addTransaction(input: NewTransaction!): Transaction!
     updateTransaction(id: ID!, input: NewTransaction!): Transaction!
     deleteTransaction(id: ID!): ID!
-    setBudget(category: String!, limit: Float!): Budget!
+    "Returns the category. A limit of zero removes the budget."
+    setBudget(category: String!, limit: Float!): String!
     resetDemo: Boolean!
   }
 `;
 
-// One isolated store per visitor session so recruiters can add/delete data
-// without affecting each other. Lives in memory; resets on cold start.
-const sessions = new Map<string, { store: Store; touched: number }>();
-const MAX_SESSIONS = 500;
-
-export function getStore(sessionId: string): Store {
-  const existing = sessions.get(sessionId);
-  if (existing) {
-    existing.touched = Date.now();
-    return existing.store;
-  }
-  if (sessions.size >= MAX_SESSIONS) {
-    const oldest = [...sessions.entries()].sort((a, b) => a[1].touched - b[1].touched)[0];
-    if (oldest) sessions.delete(oldest[0]);
-  }
-  const store = seedStore();
-  sessions.set(sessionId, { store, touched: Date.now() });
-  return store;
-}
-
 export interface Ctx {
-  sessionId: string;
+  repo: Repo;
+  /** Null for someone using the demo. */
+  viewer: { name: string; email: string } | null;
+  resetDemo: () => void;
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
 const inMonth = (t: Transaction, month?: string | null) => !month || t.date.startsWith(month);
 
-type TxInput = Omit<Transaction, "id">;
-
 const MAX_IMPORT = 2000;
 const MAX_TRANSACTIONS = 10_000;
+const FULL = "You've reached the limit of 10,000 transactions";
 
 function checkDate(date: string) {
   const parsed = new Date(`${date}T00:00:00Z`);
@@ -186,10 +177,10 @@ function checkDate(date: string) {
     throw new GraphQLError("Date must be a real date, as YYYY-MM-DD");
 }
 
-function cleanGoal(input: Omit<Goal, "id">): Omit<Goal, "id"> {
+function cleanGoal(input: GoalInput): GoalInput {
   const name = input.name.trim().slice(0, 60);
   if (!name) throw new GraphQLError("Name is required");
-  if (!(input.target > 0) || input.target > 10_000_000) throw new GraphQLError("Target must be above zero");
+  if (!(round(input.target) > 0) || input.target > 10_000_000) throw new GraphQLError("Target must be above zero");
   if (!(input.saved >= 0) || input.saved > 10_000_000) throw new GraphQLError("Saved can't be below zero");
   if (input.targetDate) checkDate(input.targetDate);
   return { name, target: round(input.target), saved: round(input.saved), targetDate: input.targetDate || null };
@@ -199,16 +190,13 @@ const sameTx = (t: TxInput) => [t.date, t.type, t.amount.toFixed(2), t.descripti
 
 function cleanInput(input: TxInput): TxInput {
   checkDate(input.date);
-  if (!(input.amount > 0) || input.amount > 1_000_000) throw new GraphQLError("Amount must be between $0.01 and $1,000,000");
+  if (!(round(input.amount) > 0) || input.amount > 1_000_000) throw new GraphQLError("Amount must be between $0.01 and $1,000,000");
   const description = input.description.trim().slice(0, 80);
   if (!description) throw new GraphQLError("Description is required");
   return { date: input.date, description, amount: round(input.amount), type: input.type, category: input.category.slice(0, 40) };
 }
 
-const sortNewestFirst = (store: Store) =>
-  store.transactions.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : Number(b.id) - Number(a.id)));
-
-function spentBy(store: Store, month: string) {
+function spentBy(store: Data, month: string) {
   const map = new Map<string, { total: number; count: number }>();
   for (const t of store.transactions) {
     if (t.type !== "EXPENSE" || !inMonth(t, month)) continue;
@@ -222,18 +210,19 @@ function spentBy(store: Store, month: string) {
 
 export const resolvers = {
   Query: {
-    months: (_: unknown, __: unknown, { sessionId }: Ctx) => {
-      const set = new Set(getStore(sessionId).transactions.map((t) => t.date.slice(0, 7)));
+    viewer: (_: unknown, __: unknown, { viewer }: Ctx) => viewer,
+    months: async (_: unknown, __: unknown, { repo }: Ctx) => {
+      const set = new Set((await repo.load()).transactions.map((t) => t.date.slice(0, 7)));
       return [...set].sort();
     },
     categories: () => [...CATEGORIES],
-    transactions: (
+    transactions: async (
       _: unknown,
       args: { month?: string; category?: string; search?: string; limit: number; offset: number },
-      { sessionId }: Ctx,
+      { repo }: Ctx,
     ) => {
       const q = args.search?.trim().toLowerCase();
-      const filtered = getStore(sessionId).transactions.filter(
+      const filtered = (await repo.load()).transactions.filter(
         (t) =>
           inMonth(t, args.month) &&
           (!args.category || t.category === args.category) &&
@@ -242,14 +231,14 @@ export const resolvers = {
       const limit = Math.min(Math.max(args.limit, 1), 100);
       return { items: filtered.slice(args.offset, args.offset + limit), total: filtered.length };
     },
-    budgets: (_: unknown, { month }: { month: string }, { sessionId }: Ctx) => {
-      const store = getStore(sessionId);
+    budgets: async (_: unknown, { month }: { month: string }, { repo }: Ctx) => {
+      const store = await repo.load();
       const spent = spentBy(store, month);
       return store.budgets.map((b) => ({ ...b, spent: round(spent.get(b.category)?.total ?? 0) }));
     },
-    monthlySummary: (_: unknown, __: unknown, { sessionId }: Ctx) => {
+    monthlySummary: async (_: unknown, __: unknown, { repo }: Ctx) => {
       const map = new Map<string, { income: number; expenses: number }>();
-      for (const t of getStore(sessionId).transactions) {
+      for (const t of (await repo.load()).transactions) {
         const m = t.date.slice(0, 7);
         const cur = map.get(m) ?? { income: 0, expenses: 0 };
         if (t.type === "INCOME") cur.income += t.amount;
@@ -265,25 +254,25 @@ export const resolvers = {
           net: round(v.income - v.expenses),
         }));
     },
-    categoryBreakdown: (_: unknown, { month }: { month: string }, { sessionId }: Ctx) => {
-      const spent = spentBy(getStore(sessionId), month);
+    categoryBreakdown: async (_: unknown, { month }: { month: string }, { repo }: Ctx) => {
+      const spent = spentBy(await repo.load(), month);
       return [...spent.entries()]
         .map(([category, v]) => ({ category, total: round(v.total), count: v.count }))
         .sort((a, b) => b.total - a.total);
     },
-    insights: (_: unknown, { month, today }: { month: string; today: string }, { sessionId }: Ctx) =>
-      findInsights(getStore(sessionId).transactions, month, today),
-    recurringBills: (_: unknown, { today }: { today: string }, { sessionId }: Ctx) =>
-      findRecurring(getStore(sessionId).transactions, today),
-    forecast: (_: unknown, { today }: { today: string }, { sessionId }: Ctx) =>
-      forecastMonth(getStore(sessionId).transactions, today),
-    goals: (_: unknown, __: unknown, { sessionId }: Ctx) => getStore(sessionId).goals,
-    previousPeriod: (_: unknown, { month, today }: { month: string; today: string }, { sessionId }: Ctx) => {
+    insights: async (_: unknown, { month, today }: { month: string; today: string }, { repo }: Ctx) =>
+      findInsights((await repo.load()).transactions, month, today),
+    recurringBills: async (_: unknown, { today }: { today: string }, { repo }: Ctx) =>
+      findRecurring((await repo.load()).transactions, today),
+    forecast: async (_: unknown, { today }: { today: string }, { repo }: Ctx) =>
+      forecastMonth((await repo.load()).transactions, today),
+    goals: async (_: unknown, __: unknown, { repo }: Ctx) => (await repo.load()).goals,
+    previousPeriod: async (_: unknown, { month, today }: { month: string; today: string }, { repo }: Ctx) => {
       const [y, m] = month.split("-").map(Number);
       if (!y || !m) throw new GraphQLError("Month must be YYYY-MM");
       const prev = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
       const throughDay = today.startsWith(month) ? Number(today.slice(8, 10)) : null;
-      const txs = getStore(sessionId).transactions.filter((t) => t.date.startsWith(prev));
+      const txs = (await repo.load()).transactions.filter((t) => t.date.startsWith(prev));
       if (!txs.length) return null;
       let income = 0;
       let expenses = 0;
@@ -296,21 +285,20 @@ export const resolvers = {
     },
   },
   Mutation: {
-    importTransactions: (_: unknown, { input }: { input: TxInput[] }, { sessionId }: Ctx) => {
-      const store = getStore(sessionId);
+    importTransactions: async (_: unknown, { input }: { input: TxInput[] }, { repo }: Ctx) => {
       if (input.length > MAX_IMPORT) throw new GraphQLError(`Import up to ${MAX_IMPORT} transactions at a time`);
-      if (store.transactions.length + input.length > MAX_TRANSACTIONS) throw new GraphQLError("This demo account is full");
+      const { transactions } = await repo.load();
+      if (transactions.length + input.length > MAX_TRANSACTIONS) throw new GraphQLError(FULL);
       const clean = input.map(cleanInput); // check every row before adding any
 
       // Count matches, so two identical coffees in one file both count but a repeat import adds nothing.
       const existing = new Map<string, number>();
       const learned = new Map<string, string>();
-      for (const t of store.transactions) {
+      for (const t of transactions) {
         existing.set(sameTx(t), (existing.get(sameTx(t)) ?? 0) + 1);
         learned.set(`${t.type}|${t.description.toLowerCase()}`, t.category);
       }
-      let added = 0;
-      let latest = "";
+      const fresh: TxInput[] = [];
       for (const t of clean) {
         const matches = existing.get(sameTx(t)) ?? 0;
         if (matches) {
@@ -322,71 +310,49 @@ export const resolvers = {
           allowed.find((c) => c.toLowerCase() === t.category.trim().toLowerCase()) ??
           learned.get(`${t.type}|${t.description.toLowerCase()}`) ??
           guessCategory(t.description, t.type);
-        store.transactions.push({ id: String(store.nextId++), ...t, category });
-        added++;
-        if (t.date > latest) latest = t.date;
+        fresh.push({ ...t, category });
       }
-      sortNewestFirst(store);
-      return { added, duplicates: clean.length - added, latestMonth: latest ? latest.slice(0, 7) : null };
+      await repo.addTransactions(fresh);
+      const latest = fresh.reduce((max, t) => (t.date > max ? t.date : max), "");
+      return { added: fresh.length, duplicates: clean.length - fresh.length, latestMonth: latest ? latest.slice(0, 7) : null };
     },
-    addGoal: (_: unknown, { input }: { input: Omit<Goal, "id"> }, { sessionId }: Ctx) => {
-      const store = getStore(sessionId);
-      if (store.goals.length >= 50) throw new GraphQLError("You can have up to 50 goals");
-      const goal: Goal = { id: `g${store.nextId++}`, ...cleanGoal(input) };
-      store.goals.push(goal);
+    addTransaction: async (_: unknown, { input }: { input: TxInput }, { repo }: Ctx) => {
+      const clean = cleanInput(input);
+      if ((await repo.load()).transactions.length >= MAX_TRANSACTIONS) throw new GraphQLError(FULL);
+      return (await repo.addTransactions([clean]))[0];
+    },
+    updateTransaction: async (_: unknown, { id, input }: { id: string; input: TxInput }, { repo }: Ctx) => {
+      const tx = await repo.updateTransaction(id, cleanInput(input));
+      if (!tx) throw new GraphQLError("Transaction not found");
+      return tx;
+    },
+    deleteTransaction: async (_: unknown, { id }: { id: string }, { repo }: Ctx) => {
+      if (!(await repo.deleteTransaction(id))) throw new GraphQLError("Transaction not found");
+      return id;
+    },
+    setBudget: async (_: unknown, { category, limit }: { category: string; limit: number }, { repo }: Ctx) => {
+      if (!(CATEGORIES as readonly string[]).includes(category)) throw new GraphQLError("Unknown category");
+      if (!(limit >= 0) || limit > 1_000_000) throw new GraphQLError("Limit must be between $0 and $1,000,000");
+      await repo.setBudget(category, round(limit));
+      return category;
+    },
+    addGoal: async (_: unknown, { input }: { input: GoalInput }, { repo }: Ctx) => {
+      const clean = cleanGoal(input);
+      if ((await repo.load()).goals.length >= 50) throw new GraphQLError("You can have up to 50 goals");
+      return repo.addGoal(clean);
+    },
+    updateGoal: async (_: unknown, { id, input }: { id: string; input: GoalInput }, { repo }: Ctx) => {
+      const goal = await repo.updateGoal(id, cleanGoal(input));
+      if (!goal) throw new GraphQLError("Goal not found");
       return goal;
     },
-    updateGoal: (_: unknown, { id, input }: { id: string; input: Omit<Goal, "id"> }, { sessionId }: Ctx) => {
-      const goal = getStore(sessionId).goals.find((g) => g.id === id);
-      if (!goal) throw new GraphQLError("Goal not found");
-      return Object.assign(goal, cleanGoal(input));
-    },
-    deleteGoal: (_: unknown, { id }: { id: string }, { sessionId }: Ctx) => {
-      const store = getStore(sessionId);
-      if (!store.goals.some((g) => g.id === id)) throw new GraphQLError("Goal not found");
-      store.goals = store.goals.filter((g) => g.id !== id);
+    deleteGoal: async (_: unknown, { id }: { id: string }, { repo }: Ctx) => {
+      if (!(await repo.deleteGoal(id))) throw new GraphQLError("Goal not found");
       return id;
     },
-    addTransaction: (_: unknown, { input }: { input: TxInput }, { sessionId }: Ctx) => {
-      const clean = cleanInput(input);
-      const store = getStore(sessionId);
-      if (store.transactions.length >= MAX_TRANSACTIONS) throw new GraphQLError("This demo account is full");
-      const tx: Transaction = { id: String(store.nextId++), ...clean };
-      store.transactions.push(tx);
-      sortNewestFirst(store);
-      return tx;
-    },
-    updateTransaction: (_: unknown, { id, input }: { id: string; input: TxInput }, { sessionId }: Ctx) => {
-      const clean = cleanInput(input);
-      const store = getStore(sessionId);
-      const tx = store.transactions.find((t) => t.id === id);
-      if (!tx) throw new GraphQLError("Transaction not found");
-      Object.assign(tx, clean);
-      sortNewestFirst(store);
-      return tx;
-    },
-    deleteTransaction: (_: unknown, { id }: { id: string }, { sessionId }: Ctx) => {
-      const store = getStore(sessionId);
-      const idx = store.transactions.findIndex((t) => t.id === id);
-      if (idx === -1) throw new GraphQLError("Transaction not found");
-      store.transactions.splice(idx, 1);
-      return id;
-    },
-    setBudget: (_: unknown, { category, limit }: { category: string; limit: number }, { sessionId }: Ctx) => {
-      if (!(limit >= 0) || limit > 1_000_000) throw new GraphQLError("Limit must be a positive number");
-      const store = getStore(sessionId);
-      let b = store.budgets.find((x) => x.category === category);
-      if (!b) {
-        b = { id: `b${store.budgets.length + 1}`, category, limit };
-        store.budgets.push(b);
-      }
-      b.limit = round(limit);
-      const month = monthKey(new Date());
-      return { ...b, spent: round(spentBy(store, month).get(category)?.total ?? 0) };
-    },
-    resetDemo: (_: unknown, __: unknown, { sessionId }: Ctx) => {
-      sessions.delete(sessionId);
-      getStore(sessionId);
+    resetDemo: (_: unknown, __: unknown, { viewer, resetDemo }: Ctx) => {
+      if (viewer) throw new GraphQLError("Only the demo can be reset");
+      resetDemo();
       return true;
     },
   },

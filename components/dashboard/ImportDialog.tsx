@@ -18,7 +18,7 @@ interface LoadedFile {
 }
 
 export default function ImportDialog({ onClose }: { onClose: () => void }) {
-  const { notify, setMonth, setCategory } = useDashboard();
+  const { notify, setMonth, setCategory, viewer } = useDashboard();
   const [file, setFile] = useState<LoadedFile | null>(null);
   const [columns, setColumns] = useState<Columns | null>(null);
   const [positiveIsSpending, setPositiveIsSpending] = useState(false);
@@ -79,7 +79,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
             <span className="text-sm text-soft">{file ? "Choose a different file" : "Most banks let you download one from your account page."}</span>
             <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => open(e.target.files?.[0])} />
           </label>
-          <p className="text-sm text-soft">This is a public demo. Use sample data instead of your real bank history.</p>
+          <p className="text-sm text-soft">{viewer ? "Saved to your account. Flux is a portfolio project, so use sample data rather than your real bank history." : "This is a public demo. Use sample data instead of your real bank history."}</p>
           {problem && (
             <p role="alert" className="text-sm text-over">
               {problem}

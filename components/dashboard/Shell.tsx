@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { RESET_DEMO } from "@/lib/queries";
 import { monthLabel } from "@/lib/format";
 import Logo from "../Logo";
+import { AccountButton, SignInLink } from "./Account";
 import { useDashboard } from "./DashboardProvider";
 
 const LINKS: { href: string; label: string; icon: LucideIcon }[] = [
@@ -17,9 +18,9 @@ const LINKS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/dashboard/plan", label: "Plan", icon: Target },
 ];
 
-export default function Shell({ children }: { children: ReactNode }) {
+export default function Shell({ children, canSignIn }: { children: ReactNode; canSignIn: boolean }) {
   const pathname = usePathname();
-  const { openForm } = useDashboard();
+  const { openForm, viewer } = useDashboard();
   const title = LINKS.find((l) => l.href === pathname)?.label ?? "Overview";
 
   return (
@@ -48,14 +49,35 @@ export default function Shell({ children }: { children: ReactNode }) {
           Add transaction
         </button>
         <div className="mt-auto space-y-3 px-2 text-sm text-soft">
-          <p>You&apos;re using demo data. Changes are temporary and only visible to you.</p>
-          <ResetButton />
+          {viewer ? (
+            <AccountButton />
+          ) : (
+            <>
+              <p>
+                You&apos;re using demo data. Changes are temporary and only visible to you.
+                {canSignIn && " Sign in to save your own."}
+              </p>
+              <div className="flex flex-wrap gap-x-5">
+                {canSignIn && <SignInLink />}
+                <ResetButton />
+              </div>
+            </>
+          )}
         </div>
       </aside>
 
       <div className="flex items-center justify-between px-4 pt-4 sm:px-6 lg:hidden">
         <Logo />
-        <ResetButton />
+        <div className="flex min-w-0 gap-4 pl-4">
+          {viewer ? (
+            <AccountButton />
+          ) : (
+            <>
+              <ResetButton />
+              {canSignIn && <SignInLink />}
+            </>
+          )}
+        </div>
       </div>
 
       <main className="mx-auto w-full max-w-[88rem] px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10">

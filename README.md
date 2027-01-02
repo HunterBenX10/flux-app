@@ -18,6 +18,7 @@ Flux is a personal finance dashboard. It tracks transactions and budgets and tur
 - **Recurring bills**: found automatically from steady monthly charges.
 - **Savings goals**: progress, and what each dated goal needs per month.
 - **CSV import and export**: reads common bank formats, guesses categories and skips duplicates.
+- **Accounts**: sign in with GitHub or Google to save your own data. The demo stays open to everyone.
 - **Transactions**: search, filter, add, edit and delete, with undo. Every change runs through GraphQL mutations and updates every view.
 - **Performance**: the Three.js scene is code-split with `next/dynamic`, and the landing page only downloads it when you scroll near it.
 
@@ -29,6 +30,7 @@ app/
   dashboard/             overview, insights, transactions and plan pages
   api/graphql/route.ts   Apollo Server 5 running as a Node.js route handler
 lib/graphql/
+  repo.ts                where data lives: in memory for the demo, Postgres for accounts
   schema.ts              typeDefs + resolvers (queries, mutations, aggregation)
   analysis.ts            insights, recurring bills and the forecast
   seed.ts                deterministic 12-month demo data generator
@@ -39,7 +41,7 @@ components/three/        React Three Fiber scenes
 components/dashboard/    shared state, navigation, transactions and budgets UI
 ```
 
-The GraphQL API runs in the same Next.js deployment, so a single free Vercel project hosts the frontend and the backend together. Each visitor gets an isolated in-memory demo dataset, keyed by a session id stored in `localStorage`. Visitors can't see each other's changes, and the data resets when the server restarts.
+The GraphQL API runs in the same Next.js deployment, so a single free Vercel project hosts the frontend and the backend together. Signed-in users' data is stored in Postgres, and every query is limited to their own rows. Without an account, each visitor gets an isolated in-memory demo dataset, keyed by a session id stored in `localStorage`. Visitors can't see each other's changes, and the data resets when the server restarts.
 
 Try the API: `POST /api/graphql`
 
@@ -57,6 +59,19 @@ npm install
 npm run dev      # http://localhost:3000
 npm test         # needs Node 22.18 or newer
 ```
+
+### Accounts (optional)
+
+Without these settings Flux runs as the demo only.
+
+| Variable | What it is |
+|---|---|
+| `DATABASE_URL` | A Postgres connection string, such as Neon's free plan |
+| `BETTER_AUTH_SECRET` | A long random value: `openssl rand -base64 32` |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | A GitHub OAuth app |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | A Google OAuth client |
+
+Put them in `.env.local`, then run `npm run db:migrate` to create the tables. The callback addresses end in `/api/auth/callback/github` and `/api/auth/callback/google`. Under `npm run dev` you can also create a test account with a password.
 
 ## Deploy (free)
 

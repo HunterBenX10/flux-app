@@ -38,7 +38,7 @@ function Budget({ budget: b, editable }: { budget: BudgetRow; editable: boolean 
     if (!value || !Number.isFinite(limit) || limit < 0 || limit === b.limit) return;
     try {
       await setBudget({ variables: { category: b.category, limit } });
-      notify({ text: `${b.category} budget set to ${fmtShort(limit)}` });
+      notify({ text: limit ? `${b.category} budget set to ${fmtShort(limit)}` : `${b.category} budget removed` });
     } catch {
       notify({ tone: "error", text: `Couldn't change the ${b.category} budget. Try again.` });
     }

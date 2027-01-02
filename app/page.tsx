@@ -2,6 +2,8 @@ import Link from "next/link";
 import Logo from "@/components/Logo";
 import MoneyFlow from "@/components/charts/MoneyFlow";
 import YearScene from "@/components/landing/YearScene";
+import { canSignIn } from "@/lib/auth";
+import { demoRepo, resetDemo } from "@/lib/graphql/repo";
 import { resolvers } from "@/lib/graphql/schema";
 import { fmtShort, monthLabel } from "@/lib/format";
 
@@ -10,18 +12,18 @@ export const revalidate = 86400;
 
 const REPO = "https://github.com/HunterBenX10/flux-app";
 
-function demo() {
+async function demo() {
   // The space keeps this apart from visitors: the API strips spaces from session ids.
-  const ctx = { sessionId: "landing page" };
-  resolvers.Mutation.resetDemo(null, null, ctx);
-  const all = resolvers.Query.monthlySummary(null, null, ctx);
+  resetDemo("landing page");
+  const ctx = { repo: demoRepo("landing page"), viewer: null, resetDemo: () => {} };
+  const all = await resolvers.Query.monthlySummary(null, null, ctx);
   const summary = all.slice(0, -1); // the current month is still filling up
   const last = summary[summary.length - 1];
-  return { summary, last, breakdown: resolvers.Query.categoryBreakdown(null, { month: last.month }, ctx) };
+  return { summary, last, breakdown: await resolvers.Query.categoryBreakdown(null, { month: last.month }, ctx) };
 }
 
-export default function Home() {
-  const { summary, last, breakdown } = demo();
+export default async function Home() {
+  const { summary, last, breakdown } = await demo();
   const top = breakdown[0];
 
   return (
@@ -29,9 +31,14 @@ export default function Home() {
       <header className="flex items-center justify-between py-5">
         <Logo />
         <nav className="flex items-center gap-2">
-          <a href={REPO} target="_blank" rel="noreferrer" className="px-3 py-2 text-sm font-semibold text-soft hover:text-ink">
+          <a href={REPO} target="_blank" rel="noreferrer" className="hidden px-3 py-2 text-sm font-semibold text-soft hover:text-ink sm:block">
             Source
           </a>
+          {canSignIn && (
+            <Link href="/signin" className="px-3 py-2 text-sm font-semibold text-soft hover:text-ink">
+              Sign in
+            </Link>
+          )}
           <Link href="/dashboard" className="btn btn-quiet">
             Open the demo
           </Link>
