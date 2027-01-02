@@ -4,12 +4,11 @@ import { useQuery } from "@apollo/client/react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
-import { INSIGHTS, MONTH_DETAIL, TRANSACTIONS, type PreviousPeriod } from "@/lib/queries";
+import { useMemo, useState, type ReactNode } from "react";
+import { INSIGHTS, MONTH_DETAIL, TRANSACTIONS, type CategoryTotal, type PreviousPeriod } from "@/lib/queries";
 import { fmt, fmtShort, monthLabel, todayISO } from "@/lib/format";
 import MoneyFlow from "../charts/MoneyFlow";
 import Sparkline from "../charts/Sparkline";
-import type { SceneMode } from "../three/SpendingScene";
 import BudgetList, { byUsage } from "./BudgetList";
 import { useDashboard } from "./DashboardProvider";
 import InsightList from "./InsightList";
@@ -17,10 +16,13 @@ import TransactionRow from "./TransactionRow";
 import Welcome from "./Welcome";
 
 // Three.js is the heaviest dependency, so it is split into its own chunk.
-const SpendingScene = dynamic(() => import("../three/SpendingScene"), {
+const MoneyDial = dynamic(() => import("../three/MoneyDial"), {
   ssr: false,
-  loading: () => <div className="flex h-full items-center justify-center text-sm text-soft">Loading 3D view…</div>,
+  loading: () => <div className="flex h-full items-center justify-center text-sm text-soft">Loading…</div>,
 });
+
+const LEFT_OVER = "Left over";
+const NONE: CategoryTotal[] = [];
 
 function compare(now: number, before: number | undefined, prev: PreviousPeriod | null | undefined) {
   if (!prev || before === undefined) return "No earlier month to compare";
@@ -33,8 +35,17 @@ function compare(now: number, before: number | undefined, prev: PreviousPeriod |
 
 export default function Overview() {
   const router = useRouter();
-  const { empty, month, setMonth, summary, category, setCategory } = useDashboard();
-  const [mode, setMode] = useState<SceneMode>("months");
+  const { empty, month, setMonth, months, summary, setCategory } = useDashboard();
+  const [slice, setSlice] = useState<string | null>(null);
+  // The rim has one place per calendar month, so show the twelve that end at or after this one.
+  const dialMonths = useMemo(() => {
+    const ending = (last: string) => {
+      const from = `${Number(last.slice(0, 4)) - 1}${last.slice(4)}`;
+      return months.filter((m) => m > from && m <= last);
+    };
+    const latest = ending(months[months.length - 1]);
+    return latest.includes(month) ? latest : ending(month);
+  }, [months, month]);
   const { data, previousData } = useQuery(MONTH_DETAIL, { variables: { month, today: todayISO() } });
   const recent = useQuery(TRANSACTIONS, { variables: { month, limit: 6, offset: 0 } });
 
@@ -83,48 +94,33 @@ export default function Overview() {
           <MoneyFlow income={current.income} breakdown={detail?.categoryBreakdown ?? []} onSelect={showCategory} />
         </Panel>
 
-        <Panel
-          title={mode === "months" ? "Your year in 3D" : "This month in 3D"}
-          aside={
-            <div className="flex rounded-lg bg-deep p-1 text-sm" role="group" aria-label="3D view">
-              {(["months", "categories"] as const).map((m) => (
-                <button
-                  key={m}
-                  aria-pressed={mode === m}
-                  onClick={() => setMode(m)}
-                  className={`rounded-md px-3 py-1.5 font-semibold ${mode === m ? "bg-raised text-ink" : "text-soft hover:text-ink"}`}
-                >
-                  {m === "months" ? "Year" : "Month"}
-                </button>
-              ))}
-            </div>
-          }
-        >
-          <div className="scene h-[340px]">
-            <SpendingScene
-              mode={mode}
-              summary={summary}
-              breakdown={detail?.categoryBreakdown ?? []}
-              selectedMonth={month}
-              onSelectMonth={setMonth}
-              selectedCategory={category}
-              onSelectCategory={setCategory}
+        {/* No panel here: the dial sits straight on the page. */}
+        <section aria-label="Spending dial" className="flex min-w-0 flex-col">
+          <div
+            role="img"
+            aria-label={`Dial of ${monthLabel(month)}: ${fmt(current.expenses)} spent out of ${fmt(current.income)} income`}
+            className="-mx-4 h-[24rem] sm:mx-0 xl:-ml-8 xl:-mr-6 xl:h-auto xl:min-h-[24rem] xl:flex-1"
+          >
+            <MoneyDial
+              income={current.income}
+              breakdown={detail?.categoryBreakdown ?? NONE}
+              selected={slice}
+              onSelect={setSlice}
+              months={dialMonths}
+              month={month}
+              onMonth={setMonth}
             />
           </div>
-          <div className="mt-3 flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm text-soft">
-            {mode === "months" ? (
-              <>
-                <span className="flex gap-4">
-                  <Key color="bg-in">Money in</Key>
-                  <Key color="bg-out">Money out</Key>
-                </span>
-                Drag to turn, select a month to open it
-              </>
+          <p className="flex min-h-10 items-center justify-center text-center text-sm text-soft">
+            {slice && slice !== LEFT_OVER ? (
+              <button className="py-2 font-semibold text-foam underline-offset-4 hover:underline" onClick={() => showCategory(slice)}>
+                See {slice.toLowerCase()} transactions
+              </button>
             ) : (
-              "Taller and brighter means more spent"
+              "Drag to spin it. Pick a slice for its amount, or a month on the rim."
             )}
-          </div>
-        </Panel>
+          </p>
+        </section>
       </div>
 
       {notable.length > 0 && (
@@ -183,14 +179,6 @@ function Stat({ label, value, note, big, children }: { label: string; value: str
   );
 }
 
-function Key({ color, children }: { color: string; children: ReactNode }) {
-  return (
-    <span className="flex items-center gap-1.5">
-      <span className={`h-2.5 w-2.5 rounded-sm ${color}`} />
-      {children}
-    </span>
-  );
-}
 
 function MoreLink({ href, onClick, children }: { href: string; onClick?: () => void; children: ReactNode }) {
   return (

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Logo from "@/components/Logo";
 import MoneyFlow from "@/components/charts/MoneyFlow";
-import YearScene from "@/components/landing/YearScene";
+import HeroDial from "@/components/landing/HeroDial";
 import { canSignIn } from "@/lib/auth";
 import { demoRepo, resetDemo } from "@/lib/graphql/repo";
 import { resolvers } from "@/lib/graphql/schema";
@@ -19,16 +19,16 @@ async function demo() {
   const all = await resolvers.Query.monthlySummary(null, null, ctx);
   const summary = all.slice(0, -1); // the current month is still filling up
   const last = summary[summary.length - 1];
-  return { summary, last, breakdown: await resolvers.Query.categoryBreakdown(null, { month: last.month }, ctx) };
+  return { last, breakdown: await resolvers.Query.categoryBreakdown(null, { month: last.month }, ctx) };
 }
 
 export default async function Home() {
-  const { summary, last, breakdown } = await demo();
+  const { last, breakdown } = await demo();
   const top = breakdown[0];
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6">
-      <header className="flex items-center justify-between py-5">
+      <header className="relative z-20 flex items-center justify-between py-5">
         <Logo />
         <nav className="flex items-center gap-2">
           <a href={REPO} target="_blank" rel="noreferrer" className="hidden px-3 py-2 text-sm font-semibold text-soft hover:text-ink sm:block">
@@ -46,15 +46,19 @@ export default async function Home() {
       </header>
 
       <main>
-        <section className="pb-8 pt-12 sm:pt-20">
-          <h1 className="max-w-[14ch] text-5xl leading-[1.02] sm:text-7xl lg:text-8xl">See where your money flows.</h1>
-          <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-            <p className="max-w-md text-lg text-soft">
+        <section className="relative pb-10 pt-12 lg:flex lg:min-h-[42rem] lg:flex-col lg:justify-center lg:py-0">
+          <div className="pointer-events-none relative z-10">
+            <h1 className="max-w-[11ch] text-5xl leading-[1.02] sm:text-7xl lg:text-8xl">See where your money flows.</h1>
+            <p className="mt-6 max-w-sm text-lg text-soft">
               Flux turns a month of transactions into one picture: what came in, where it went, and what you kept.
             </p>
-            <Link href="/dashboard" className="btn btn-primary !min-h-12 self-start !px-6 !text-base">
+            <Link href="/dashboard" className="btn btn-primary pointer-events-auto mt-7 !min-h-12 !px-6 !text-base">
               Try it with demo data
             </Link>
+          </div>
+          {/* The same month is drawn in 2D just below, with every amount as text. */}
+          <div aria-hidden="true" className="-mx-4 mt-2 h-[24rem] sm:-mx-6 sm:h-[32rem] lg:absolute lg:-bottom-12 lg:-top-24 lg:left-[32%] lg:right-[-16%] lg:m-0 lg:h-auto">
+            <HeroDial income={last.income} breakdown={breakdown} />
           </div>
         </section>
 
@@ -65,17 +69,7 @@ export default async function Home() {
           </p>
         </section>
 
-        <section className="grid items-center gap-8 py-20 sm:py-28 lg:grid-cols-[1fr_1.7fr] lg:gap-14">
-          <div>
-            <h2 className="text-3xl sm:text-4xl">Turn your year around and look at it</h2>
-            <p className="mt-4 max-w-md text-soft">
-              Eleven months of income and spending as 3D bars. Drag to turn them and hover for the amounts. In the dashboard, picking a month opens it.
-            </p>
-          </div>
-          <YearScene summary={summary} />
-        </section>
-
-        <section className="grid gap-x-14 gap-y-10 border-t border-line py-16 sm:grid-cols-2">
+        <section className="grid gap-x-14 gap-y-10 py-16 sm:py-24 sm:grid-cols-2">
           <div>
             <h2 className="text-2xl">Budgets that tell you early</h2>
             <p className="mt-3 max-w-md text-soft">
