@@ -22,4 +22,4 @@ export function todayISO() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export const INCOME_CATEGORIES = ["Salary", "Freelance"];
+export const INCOME_CATEGORIES = ["Salary", "Freelance", "Other income"];

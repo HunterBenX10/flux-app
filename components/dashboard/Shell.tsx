@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation } from "@apollo/client/react";
-import { ChartNoAxesCombined, ChevronLeft, ChevronRight, Gauge, ListOrdered, Plus, RotateCcw, type LucideIcon } from "lucide-react";
+import { ChartNoAxesCombined, ChevronLeft, ChevronRight, Lightbulb, ListOrdered, Plus, RotateCcw, Target, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -12,8 +12,9 @@ import { useDashboard } from "./DashboardProvider";
 
 const LINKS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/dashboard", label: "Overview", icon: ChartNoAxesCombined },
+  { href: "/dashboard/insights", label: "Insights", icon: Lightbulb },
   { href: "/dashboard/transactions", label: "Transactions", icon: ListOrdered },
-  { href: "/dashboard/budgets", label: "Budgets", icon: Gauge },
+  { href: "/dashboard/plan", label: "Plan", icon: Target },
 ];
 
 export default function Shell({ children }: { children: ReactNode }) {
@@ -65,7 +66,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      <nav aria-label="Dashboard" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav aria-label="Dashboard" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] lg:hidden">
         {LINKS.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}

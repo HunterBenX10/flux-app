@@ -1,15 +1,14 @@
 "use client";
 
 import { useMutation } from "@apollo/client/react";
-import { X } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { ADD_TRANSACTION, UPDATE_TRANSACTION, type Tx } from "@/lib/queries";
 import { INCOME_CATEGORIES, todayISO } from "@/lib/format";
 import { useDashboard } from "./DashboardProvider";
+import Dialog from "./Dialog";
 
 export default function TransactionDialog({ tx, onClose }: { tx?: Tx; onClose: () => void }) {
   const { categories, notify } = useDashboard();
-  const dialog = useRef<HTMLDialogElement>(null);
   const [type, setType] = useState<Tx["type"]>(tx?.type ?? "EXPENSE");
   const [category, setCategory] = useState(tx?.category ?? "Groceries");
   const [add, adding] = useMutation(ADD_TRANSACTION, { refetchQueries: "active" });
@@ -17,11 +16,9 @@ export default function TransactionDialog({ tx, onClose }: { tx?: Tx; onClose: (
   const saving = adding.loading || updating.loading;
   const error = adding.error ?? updating.error;
 
-  useEffect(() => dialog.current?.showModal(), []);
-
   const options = type === "INCOME" ? INCOME_CATEGORIES : categories;
 
-  const save = async (e: FormEvent<HTMLFormElement>) => {
+  const save = async (e: FormEvent<HTMLFormElement>, close: () => void) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const input = {
@@ -38,27 +35,13 @@ export default function TransactionDialog({ tx, onClose }: { tx?: Tx; onClose: (
       return; // shown in the form
     }
     notify({ text: tx ? "Changes saved" : `${input.description} added` });
-    dialog.current?.close();
+    close();
   };
 
   return (
-    <dialog
-      ref={dialog}
-      onClose={onClose}
-      onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
-      aria-labelledby="tx-title"
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl bg-panel p-0 text-ink"
-    >
-      <form onSubmit={save} className="space-y-4 p-5">
-        <div className="flex items-center justify-between">
-          <h2 id="tx-title" className="text-xl">
-            {tx ? "Edit transaction" : "Add transaction"}
-          </h2>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={() => dialog.current?.close()}>
-            <X size={18} />
-          </button>
-        </div>
-
+    <Dialog title={tx ? "Edit transaction" : "Add transaction"} onClose={onClose}>
+      {(close) => (
+      <form onSubmit={(e) => save(e, close)} className="space-y-4">
         <div className="grid grid-cols-2 gap-1 rounded-lg bg-deep p-1" role="group" aria-label="Type">
           {(["EXPENSE", "INCOME"] as const).map((t) => (
             <button
@@ -106,7 +89,7 @@ export default function TransactionDialog({ tx, onClose }: { tx?: Tx; onClose: (
           </p>
         )}
         <div className="flex justify-end gap-2 pt-1">
-          <button type="button" className="btn btn-quiet" onClick={() => dialog.current?.close()}>
+          <button type="button" className="btn btn-quiet" onClick={close}>
             Cancel
           </button>
           <button className="btn btn-primary" disabled={saving}>
@@ -114,6 +97,7 @@ export default function TransactionDialog({ tx, onClose }: { tx?: Tx; onClose: (
           </button>
         </div>
       </form>
-    </dialog>
+      )}
+    </Dialog>
   );
 }

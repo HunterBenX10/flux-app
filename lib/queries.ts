@@ -151,3 +151,129 @@ export const RESET_DEMO: TypedDocumentNode<{ resetDemo: boolean }, Record<string
     resetDemo
   }
 `;
+
+export interface Insight {
+  id: string;
+  tone: "GOOD" | "WARNING" | "INFO";
+  title: string;
+  detail: string;
+  category: string | null;
+}
+export interface RecurringBill {
+  name: string;
+  category: string;
+  amount: number;
+  nextDate: string;
+  previousAmount: number | null;
+  changedOn: string | null;
+}
+export interface Forecast {
+  month: string;
+  daysLeft: number;
+  spent: number;
+  billsLeft: number;
+  everydayLeft: number;
+  total: number;
+  usualIncome: number;
+}
+export interface Goal {
+  id: string;
+  name: string;
+  target: number;
+  saved: number;
+  targetDate: string | null;
+}
+
+export const INSIGHTS: TypedDocumentNode<{ insights: Insight[] }, { month: string; today: string }> = gql`
+  query Insights($month: String!, $today: String!) {
+    insights(month: $month, today: $today) {
+      id
+      tone
+      title
+      detail
+      category
+    }
+  }
+`;
+
+export const OUTLOOK: TypedDocumentNode<
+  { forecast: Forecast | null; recurringBills: RecurringBill[] },
+  { today: string }
+> = gql`
+  query Outlook($today: String!) {
+    forecast(today: $today) {
+      month
+      daysLeft
+      spent
+      billsLeft
+      everydayLeft
+      total
+      usualIncome
+    }
+    recurringBills(today: $today) {
+      name
+      category
+      amount
+      nextDate
+      previousAmount
+      changedOn
+    }
+  }
+`;
+
+export const GOALS: TypedDocumentNode<{ goals: Goal[] }, Record<string, never>> = gql`
+  query Goals {
+    goals {
+      id
+      name
+      target
+      saved
+      targetDate
+    }
+  }
+`;
+
+type GoalInput = Omit<Goal, "id">;
+
+export const ADD_GOAL: TypedDocumentNode<{ addGoal: Goal }, { input: GoalInput }> = gql`
+  mutation AddGoal($input: GoalInput!) {
+    addGoal(input: $input) {
+      id
+      name
+      target
+      saved
+      targetDate
+    }
+  }
+`;
+
+export const UPDATE_GOAL: TypedDocumentNode<{ updateGoal: Goal }, { id: string; input: GoalInput }> = gql`
+  mutation UpdateGoal($id: ID!, $input: GoalInput!) {
+    updateGoal(id: $id, input: $input) {
+      id
+      name
+      target
+      saved
+      targetDate
+    }
+  }
+`;
+
+export const DELETE_GOAL: TypedDocumentNode<{ deleteGoal: string }, { id: string }> = gql`
+  mutation DeleteGoal($id: ID!) {
+    deleteGoal(id: $id)
+  }
+`;
+
+export const IMPORT_TRANSACTIONS: TypedDocumentNode<
+  { importTransactions: { added: number; duplicates: number; latestMonth: string | null } },
+  { input: Omit<Tx, "id">[] }
+> = gql`
+  mutation ImportTransactions($input: [NewTransaction!]!) {
+    importTransactions(input: $input) {
+      added
+      duplicates
+      latestMonth
+    }
+  }
+`;

@@ -5,13 +5,14 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { MONTH_DETAIL, TRANSACTIONS, type PreviousPeriod } from "@/lib/queries";
+import { INSIGHTS, MONTH_DETAIL, TRANSACTIONS, type PreviousPeriod } from "@/lib/queries";
 import { fmt, fmtShort, monthLabel, todayISO } from "@/lib/format";
 import MoneyFlow from "../charts/MoneyFlow";
 import Sparkline from "../charts/Sparkline";
 import type { SceneMode } from "../three/SpendingScene";
 import BudgetList, { byUsage } from "./BudgetList";
 import { useDashboard } from "./DashboardProvider";
+import InsightList from "./InsightList";
 import TransactionRow from "./TransactionRow";
 
 // Three.js is the heaviest dependency, so it is split into its own chunk.
@@ -35,6 +36,9 @@ export default function Overview() {
   const [mode, setMode] = useState<SceneMode>("months");
   const { data, previousData } = useQuery(MONTH_DETAIL, { variables: { month, today: todayISO() } });
   const recent = useQuery(TRANSACTIONS, { variables: { month, limit: 6, offset: 0 } });
+
+  const insights = useQuery(INSIGHTS, { variables: { month, today: todayISO() } });
+  const notable = (insights.data ?? insights.previousData)?.insights.slice(0, 3) ?? [];
 
   const detail = data ?? previousData;
   const prev = data?.previousPeriod;
@@ -120,6 +124,12 @@ export default function Overview() {
         </Panel>
       </div>
 
+      {notable.length > 0 && (
+        <Panel title="Worth knowing" aside={<MoreLink href="/dashboard/insights">All insights</MoreLink>}>
+          <InsightList insights={notable} columns />
+        </Panel>
+      )}
+
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <Panel title="Latest transactions" aside={<MoreLink href="/dashboard/transactions" onClick={() => setCategory(null)}>See all</MoreLink>}>
           {transactions.length ? (
@@ -132,7 +142,7 @@ export default function Overview() {
             <p className="py-8 text-soft">No transactions this month yet.</p>
           )}
         </Panel>
-        <Panel title="Closest to the limit" aside={<MoreLink href="/dashboard/budgets">All budgets</MoreLink>}>
+        <Panel title="Closest to the limit" aside={<MoreLink href="/dashboard/plan">All budgets</MoreLink>}>
           <p className="mb-4 text-sm text-soft">
             {over ? `${over} of ${budgets.length} budgets went over in ${monthLabel(month)}.` : "Every budget is within its limit."}
           </p>

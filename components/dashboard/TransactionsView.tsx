@@ -1,17 +1,22 @@
 "use client";
 
-import { useQuery } from "@apollo/client/react";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { useApolloClient, useQuery } from "@apollo/client/react";
+import { ChevronLeft, ChevronRight, Download, Search, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
-import { TRANSACTIONS } from "@/lib/queries";
-import { INCOME_CATEGORIES } from "@/lib/format";
+import { toCsv } from "@/lib/csv";
+import { TRANSACTIONS, type Tx } from "@/lib/queries";
+import { INCOME_CATEGORIES, todayISO } from "@/lib/format";
 import { useDashboard } from "./DashboardProvider";
+import ImportDialog from "./ImportDialog";
 import TransactionRow from "./TransactionRow";
 
 const PAGE = 15;
 
 export default function TransactionsView() {
-  const { month, categories, category, setCategory } = useDashboard();
+  const { month, categories, category, setCategory, notify } = useDashboard();
+  const client = useApolloClient();
+  const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [page, setPage] = useState(0);
@@ -34,10 +39,50 @@ export default function TransactionsView() {
     if (data && page >= pages) setPage(pages - 1);
   }, [data, page, pages]);
 
+  const exportAll = async () => {
+    setExporting(true);
+    try {
+      const all: Tx[] = [];
+      let count = Infinity;
+      while (all.length < count) {
+        const { data } = await client.query({
+          query: TRANSACTIONS,
+          variables: { limit: 100, offset: all.length },
+          fetchPolicy: "no-cache",
+        });
+        if (!data?.transactions.items.length) break;
+        all.push(...data.transactions.items);
+        count = data.transactions.total;
+      }
+      const url = URL.createObjectURL(new Blob(["\uFEFF", toCsv(all)], { type: "text/csv;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `flux-transactions-${todayISO()}.csv`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      notify({ text: `${all.length} transactions exported` });
+    } catch {
+      notify({ tone: "error", text: "The export didn't finish. Try again." });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const filtered = !!category || !!debounced;
 
   return (
     <section className="rounded-xl bg-panel p-4 sm:p-6">
+      <div className="mb-3 flex gap-2 sm:justify-end">
+        <button className="btn btn-quiet flex-1 sm:flex-none" onClick={() => setImporting(true)}>
+          <Upload size={16} aria-hidden="true" />
+          Import CSV
+        </button>
+        <button className="btn btn-quiet flex-1 sm:flex-none" onClick={exportAll} disabled={exporting}>
+          <Download size={16} aria-hidden="true" />
+          {exporting ? "Exporting…" : "Export all"}
+        </button>
+      </div>
+      {importing && <ImportDialog onClose={() => setImporting(false)} />}
       <div className="mb-3 flex flex-col gap-2 sm:flex-row">
         <label className="relative flex-1">
           <span className="sr-only">Search transactions</span>

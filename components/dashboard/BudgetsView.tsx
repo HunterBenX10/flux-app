@@ -16,6 +16,7 @@ export default function BudgetsView() {
 
   return (
     <section className="rounded-xl bg-panel p-4 sm:p-6">
+      <h2 className="mb-3 flex min-h-10 items-center text-xl">Monthly budgets</h2>
       <p className="mb-6 max-w-prose text-soft">
         <strong className="font-semibold text-ink">
           {fmtShort(spent)} of {fmtShort(limit)}

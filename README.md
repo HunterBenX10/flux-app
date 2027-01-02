@@ -13,6 +13,11 @@ Flux is a personal finance dashboard. It tracks transactions and budgets and tur
 - **This month in 3D**: an extruded category ring where taller, brighter slices mean more spent.
 - **Fair comparisons**: a month still in progress is compared with the same days of the month before.
 - **Budgets**: a monthly limit for each category, sorted by how close you are to it.
+- **Insights**: spending that's well above or below usual, price rises and the month's largest purchase.
+- **Forecast**: expected spending by month end, from what's spent, bills still due and your recent everyday rate.
+- **Recurring bills**: found automatically from steady monthly charges.
+- **Savings goals**: progress, and what each dated goal needs per month.
+- **CSV import and export**: reads common bank formats, guesses categories and skips duplicates.
 - **Transactions**: search, filter, add, edit and delete, with undo. Every change runs through GraphQL mutations and updates every view.
 - **Performance**: the Three.js scene is code-split with `next/dynamic`, and the landing page only downloads it when you scroll near it.
 
@@ -21,11 +26,13 @@ Flux is a personal finance dashboard. It tracks transactions and budgets and tur
 ```
 app/
   page.tsx               landing page, built from the real demo data
-  dashboard/             overview, transactions and budgets pages
+  dashboard/             overview, insights, transactions and plan pages
   api/graphql/route.ts   Apollo Server 5 running as a Node.js route handler
 lib/graphql/
   schema.ts              typeDefs + resolvers (queries, mutations, aggregation)
+  analysis.ts            insights, recurring bills and the forecast
   seed.ts                deterministic 12-month demo data generator
+lib/csv.ts               CSV reading and writing
 lib/queries.ts           typed GraphQL documents used by the client
 components/charts/       money flow and sparkline (SVG)
 components/three/        React Three Fiber scenes
@@ -48,6 +55,7 @@ query {
 ```bash
 npm install
 npm run dev      # http://localhost:3000
+npm test         # needs Node 22.18 or newer
 ```
 
 ## Deploy (free)

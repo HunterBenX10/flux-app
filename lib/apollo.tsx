@@ -29,6 +29,7 @@ function makeClient() {
         // A budget's "spent" depends on the month, so months must not share one
         // cached object per category.
         Budget: { keyFields: false },
+        Insight: { keyFields: false },
       },
     }),
     defaultOptions: {
