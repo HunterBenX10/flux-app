@@ -1,78 +1,93 @@
 import Link from "next/link";
+import Logo from "@/components/Logo";
+import MoneyFlow from "@/components/charts/MoneyFlow";
+import YearScene from "@/components/landing/YearScene";
+import { resolvers } from "@/lib/graphql/schema";
+import { fmtShort, monthLabel } from "@/lib/format";
 
-const FEATURES = [
-  {
-    title: "Spending in 3D",
-    body: "Orbit a year of income and spending as 3D bars, or explore a month as an extruded category ring where height shows how much went where.",
-  },
-  {
-    title: "Budgets that react",
-    body: "Set a limit per category and watch progress bars turn amber and red as you near or pass it. Edit limits inline.",
-  },
-  {
-    title: "Every transaction",
-    body: "Search, filter, add and delete transactions. All of it runs through a typed Apollo GraphQL API, so every view stays in sync.",
-  },
-];
+// The page shows the real demo data, so rebuild it daily to keep the months current.
+export const revalidate = 86400;
 
-const STACK = ["React", "TypeScript", "Next.js", "Three.js", "React Three Fiber", "Apollo GraphQL", "Node.js", "Tailwind CSS"];
+const REPO = "https://github.com/HunterBenX10/flux-app";
+
+function demo() {
+  // The space keeps this apart from visitors: the API strips spaces from session ids.
+  const ctx = { sessionId: "landing page" };
+  resolvers.Mutation.resetDemo(null, null, ctx);
+  const all = resolvers.Query.monthlySummary(null, null, ctx);
+  const summary = all.slice(0, -1); // the current month is still filling up
+  const last = summary[summary.length - 1];
+  return { summary, last, breakdown: resolvers.Query.categoryBreakdown(null, { month: last.month }, ctx) };
+}
 
 export default function Home() {
+  const { summary, last, breakdown } = demo();
+  const top = breakdown[0];
+
   return (
-    <main className="relative overflow-hidden">
-      <div
-        className="pointer-events-none absolute inset-x-0 top-[-20rem] h-[40rem] opacity-60 blur-3xl"
-        style={{ background: "radial-gradient(closest-side, #2563eb55, transparent)" }}
-      />
-      <section className="relative mx-auto flex max-w-5xl flex-col items-center px-6 pb-16 pt-24 text-center sm:pt-32">
-        <span className="mb-6 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-slate-300">
-          Personal finance, visualized
-        </span>
-        <h1 className="!mb-4 text-5xl font-extrabold leading-tight sm:text-6xl">
-          See where your money <span className="text-blue-500">flows</span>.
-        </h1>
-        <p className="max-w-2xl text-lg text-slate-400">
-          Flux tracks your transactions and budgets and turns your monthly spending into interactive 3D views you can
-          actually explore.
-        </p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link
-            href="/dashboard"
-            className="rounded-full bg-white px-6 py-2.5 font-medium text-black transition hover:bg-blue-600 hover:text-white"
-          >
-            Try the live demo
-          </Link>
-          <a
-            href="https://github.com/HunterBenX10/flux-app"
-            target="_blank"
-            rel="noreferrer"
-            className="rounded-full border border-white/20 px-6 py-2.5 font-medium text-white transition hover:bg-white/10"
-          >
-            View source
+    <div className="mx-auto max-w-6xl px-4 sm:px-6">
+      <header className="flex items-center justify-between py-5">
+        <Logo />
+        <nav className="flex items-center gap-2">
+          <a href={REPO} target="_blank" rel="noreferrer" className="px-3 py-2 text-sm font-semibold text-soft hover:text-ink">
+            Source
           </a>
-        </div>
-        <p className="mt-4 text-xs text-slate-500">Demo data only. Your changes are private to your browser session.</p>
-      </section>
+          <Link href="/dashboard" className="btn btn-quiet">
+            Open the demo
+          </Link>
+        </nav>
+      </header>
 
-      <section className="relative mx-auto grid max-w-5xl gap-4 px-6 pb-16 sm:grid-cols-3">
-        {FEATURES.map((f) => (
-          <div key={f.title} className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-            <h3 className="!text-lg font-bold">{f.title}</h3>
-            <p className="text-sm text-slate-400">{f.body}</p>
+      <main>
+        <section className="pb-8 pt-12 sm:pt-20">
+          <h1 className="max-w-[14ch] text-5xl leading-[1.02] sm:text-7xl lg:text-8xl">See where your money flows.</h1>
+          <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+            <p className="max-w-md text-lg text-soft">
+              Flux turns a month of transactions into one picture: what came in, where it went, and what you kept.
+            </p>
+            <Link href="/dashboard" className="btn btn-primary !min-h-12 self-start !px-6 !text-base">
+              Try it with demo data
+            </Link>
           </div>
-        ))}
-      </section>
+        </section>
 
-      <section className="relative mx-auto max-w-5xl px-6 pb-24 text-center">
-        <p className="mb-3 text-xs uppercase tracking-widest text-slate-500">Built with</p>
-        <div className="flex flex-wrap justify-center gap-2">
-          {STACK.map((s) => (
-            <span key={s} className="rounded-full border border-white/10 px-3 py-1 text-sm text-slate-300">
-              {s}
-            </span>
-          ))}
-        </div>
-      </section>
-    </main>
+        <section aria-label="Example month" className="rounded-xl bg-panel p-4 sm:p-8">
+          <MoneyFlow income={last.income} breakdown={breakdown} />
+          <p className="mt-5 text-sm text-soft">
+            {monthLabel(last.month)} in the demo account. {top.category} took {fmtShort(top.total)}.
+          </p>
+        </section>
+
+        <section className="grid items-center gap-8 py-20 sm:py-28 lg:grid-cols-[1fr_1.7fr] lg:gap-14">
+          <div>
+            <h2 className="text-3xl sm:text-4xl">Turn your year around and look at it</h2>
+            <p className="mt-4 max-w-md text-soft">
+              Eleven months of income and spending as 3D bars. Drag to turn them and hover for the amounts. In the dashboard, picking a month opens it.
+            </p>
+          </div>
+          <YearScene summary={summary} />
+        </section>
+
+        <section className="grid gap-x-14 gap-y-10 border-t border-line py-16 sm:grid-cols-2">
+          <div>
+            <h2 className="text-2xl">Budgets that tell you early</h2>
+            <p className="mt-3 max-w-md text-soft">
+              Set a monthly limit for each category. Flux sorts them by how close you are, so the one that needs attention is always first.
+            </p>
+          </div>
+          <div>
+            <h2 className="text-2xl">Fix mistakes in seconds</h2>
+            <p className="mt-3 max-w-md text-soft">
+              Search, add and edit transactions, and undo a delete. Every chart and budget updates with the change.
+            </p>
+          </div>
+        </section>
+      </main>
+
+      <footer className="flex flex-col gap-3 border-t border-line py-8 text-sm text-soft sm:flex-row sm:justify-between">
+        <p>Built with Next.js, TypeScript, Apollo GraphQL and Three.js.</p>
+        <p>Demo data only. Changes you make are temporary.</p>
+      </footer>
+    </div>
   );
 }

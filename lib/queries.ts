@@ -27,6 +27,13 @@ export interface CategoryTotal {
   count: number;
 }
 
+export interface PreviousPeriod {
+  month: string;
+  income: number;
+  expenses: number;
+  throughDay: number | null;
+}
+
 export const OVERVIEW: TypedDocumentNode<
   { months: string[]; categories: string[]; monthlySummary: MonthSummary[] },
   Record<string, never>
@@ -44,10 +51,16 @@ export const OVERVIEW: TypedDocumentNode<
 `;
 
 export const MONTH_DETAIL: TypedDocumentNode<
-  { budgets: BudgetRow[]; categoryBreakdown: CategoryTotal[] },
-  { month: string }
+  { budgets: BudgetRow[]; categoryBreakdown: CategoryTotal[]; previousPeriod: PreviousPeriod | null },
+  { month: string; today: string }
 > = gql`
-  query MonthDetail($month: String!) {
+  query MonthDetail($month: String!, $today: String!) {
+    previousPeriod(month: $month, today: $today) {
+      month
+      income
+      expenses
+      throughDay
+    }
     budgets(month: $month) {
       id
       category
@@ -97,6 +110,22 @@ export const ADD_TRANSACTION: TypedDocumentNode<
   }
 `;
 
+export const UPDATE_TRANSACTION: TypedDocumentNode<
+  { updateTransaction: Tx },
+  { id: string; input: Omit<Tx, "id"> }
+> = gql`
+  mutation UpdateTransaction($id: ID!, $input: NewTransaction!) {
+    updateTransaction(id: $id, input: $input) {
+      id
+      date
+      description
+      amount
+      type
+      category
+    }
+  }
+`;
+
 export const DELETE_TRANSACTION: TypedDocumentNode<{ deleteTransaction: string }, { id: string }> = gql`
   mutation DeleteTransaction($id: ID!) {
     deleteTransaction(id: $id)
@@ -122,6 +151,3 @@ export const RESET_DEMO: TypedDocumentNode<{ resetDemo: boolean }, Record<string
     resetDemo
   }
 `;
-
-// Everything that derives from the transaction list.
-export const AFFECTED_QUERIES = ["Overview", "MonthDetail", "Transactions"];

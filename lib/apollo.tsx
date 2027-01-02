@@ -26,7 +26,9 @@ function makeClient() {
     }),
     cache: new InMemoryCache({
       typePolicies: {
-        Budget: { keyFields: ["category"] },
+        // A budget's "spent" depends on the month, so months must not share one
+        // cached object per category.
+        Budget: { keyFields: false },
       },
     }),
     defaultOptions: {

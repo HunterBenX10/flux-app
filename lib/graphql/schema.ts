@@ -1,5 +1,5 @@
 import { GraphQLError } from "graphql";
-import { CATEGORIES, monthKey, seedStore, type Store, type Transaction, type TxType } from "./seed";
+import { CATEGORIES, monthKey, seedStore, type Store, type Transaction } from "./seed";
 
 export const typeDefs = /* GraphQL */ `
   enum TransactionType {
@@ -37,6 +37,14 @@ export const typeDefs = /* GraphQL */ `
     count: Int!
   }
 
+  type PreviousPeriod {
+    month: String!
+    income: Float!
+    expenses: Float!
+    "Set when only the first days of the month are counted"
+    throughDay: Int
+  }
+
   type TransactionPage {
     items: [Transaction!]!
     total: Int!
@@ -49,6 +57,8 @@ export const typeDefs = /* GraphQL */ `
     budgets(month: String!): [Budget!]!
     monthlySummary: [MonthSummary!]!
     categoryBreakdown(month: String!): [CategoryTotal!]!
+    "The month before. If month is still running on the given day, only the same number of days is counted."
+    previousPeriod(month: String!, today: String!): PreviousPeriod
   }
 
   input NewTransaction {
@@ -61,6 +71,7 @@ export const typeDefs = /* GraphQL */ `
 
   type Mutation {
     addTransaction(input: NewTransaction!): Transaction!
+    updateTransaction(id: ID!, input: NewTransaction!): Transaction!
     deleteTransaction(id: ID!): ID!
     setBudget(category: String!, limit: Float!): Budget!
     resetDemo: Boolean!
@@ -93,6 +104,21 @@ export interface Ctx {
 
 const round = (n: number) => Math.round(n * 100) / 100;
 const inMonth = (t: Transaction, month?: string | null) => !month || t.date.startsWith(month);
+
+type TxInput = Omit<Transaction, "id">;
+
+function cleanInput(input: TxInput): TxInput {
+  const parsed = new Date(`${input.date}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== input.date)
+    throw new GraphQLError("Date must be a real date, as YYYY-MM-DD");
+  if (!(input.amount > 0) || input.amount > 1_000_000) throw new GraphQLError("Amount must be between $0.01 and $1,000,000");
+  const description = input.description.trim().slice(0, 80);
+  if (!description) throw new GraphQLError("Description is required");
+  return { date: input.date, description, amount: round(input.amount), type: input.type, category: input.category.slice(0, 40) };
+}
+
+const sortNewestFirst = (store: Store) =>
+  store.transactions.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : Number(b.id) - Number(a.id)));
 
 function spentBy(store: Store, month: string) {
   const map = new Map<string, { total: number; count: number }>();
@@ -157,28 +183,39 @@ export const resolvers = {
         .map(([category, v]) => ({ category, total: round(v.total), count: v.count }))
         .sort((a, b) => b.total - a.total);
     },
+    previousPeriod: (_: unknown, { month, today }: { month: string; today: string }, { sessionId }: Ctx) => {
+      const [y, m] = month.split("-").map(Number);
+      if (!y || !m) throw new GraphQLError("Month must be YYYY-MM");
+      const prev = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+      const throughDay = today.startsWith(month) ? Number(today.slice(8, 10)) : null;
+      const txs = getStore(sessionId).transactions.filter((t) => t.date.startsWith(prev));
+      if (!txs.length) return null;
+      let income = 0;
+      let expenses = 0;
+      for (const t of txs) {
+        if (throughDay && Number(t.date.slice(8, 10)) > throughDay) continue;
+        if (t.type === "INCOME") income += t.amount;
+        else expenses += t.amount;
+      }
+      return { month: prev, income: round(income), expenses: round(expenses), throughDay };
+    },
   },
   Mutation: {
-    addTransaction: (
-      _: unknown,
-      { input }: { input: { date: string; description: string; amount: number; type: TxType; category: string } },
-      { sessionId }: Ctx,
-    ) => {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new GraphQLError("Date must be YYYY-MM-DD");
-      if (!(input.amount > 0) || input.amount > 1_000_000) throw new GraphQLError("Amount must be a positive number");
-      const description = input.description.trim().slice(0, 80);
-      if (!description) throw new GraphQLError("Description is required");
+    addTransaction: (_: unknown, { input }: { input: TxInput }, { sessionId }: Ctx) => {
+      const clean = cleanInput(input);
       const store = getStore(sessionId);
-      const tx: Transaction = {
-        id: String(store.nextId++),
-        date: input.date,
-        description,
-        amount: round(input.amount),
-        type: input.type,
-        category: input.category.slice(0, 40),
-      };
+      const tx: Transaction = { id: String(store.nextId++), ...clean };
       store.transactions.push(tx);
-      store.transactions.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : Number(b.id) - Number(a.id)));
+      sortNewestFirst(store);
+      return tx;
+    },
+    updateTransaction: (_: unknown, { id, input }: { id: string; input: TxInput }, { sessionId }: Ctx) => {
+      const clean = cleanInput(input);
+      const store = getStore(sessionId);
+      const tx = store.transactions.find((t) => t.id === id);
+      if (!tx) throw new GraphQLError("Transaction not found");
+      Object.assign(tx, clean);
+      sortNewestFirst(store);
       return tx;
     },
     deleteTransaction: (_: unknown, { id }: { id: string }, { sessionId }: Ctx) => {

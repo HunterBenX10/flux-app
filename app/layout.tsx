@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
-import Navbar from "../components/Navbar";
 
-const geistSans = localFont({
-  variable: "--font-geist-sans",
+const inter = localFont({
+  variable: "--font-inter",
   src: "../public/fonts/Inter.ttf",
   display: "swap",
 });
@@ -37,13 +36,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body
-        className={`${geistSans.variable} ${justSans.variable} antialiased`}
-      >
-        <Navbar />
-        {children}
-      </body>
+    <html lang="en" className={`${inter.variable} ${justSans.variable}`}>
+      <body>{children}</body>
     </html>
   );
 }

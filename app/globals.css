@@ -1,61 +1,151 @@
 @import "tailwindcss";
 
-:root {
-  --background: hsl(0, 0%, 1%);
-  --foreground: #ededed;
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+@theme inline {
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-just-sans), var(--font-inter), system-ui, sans-serif;
 }
 
-html {
-  font-size: 16px;
-  color-scheme: dark;
+@theme {
+  --color-deep: #0a1413;
+  --color-panel: #11201f;
+  --color-raised: #1a2d2b;
+  --color-line: #26403d;
+  --color-ink: #eaf3ef;
+  --color-soft: #a3b9b3;
+  /* Money in, money out. Used for nothing else. */
+  --color-in: #2fae8f;
+  --color-out: #c9851a;
+  --color-over: #ff8a7e;
+  --color-foam: #d3f2e6;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(
-    --font-geist-sans,
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    "Helvetica Neue",
-    Arial
-  );
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  line-height: 1.6;
+/* Base styles live in a layer so Tailwind utilities can override them. */
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-deep);
+  }
+  body {
+    background: var(--color-deep);
+    color: var(--color-ink);
+    font-family: var(--font-inter), system-ui, sans-serif;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-just-sans), var(--font-inter), system-ui, sans-serif;
+    font-weight: 800;
+    text-wrap: balance;
+  }
+  button,
+  select,
+  [role="button"] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-foam);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-in);
+    color: var(--color-deep);
+  }
 }
 
-h1,
-h2,
-h3,
-h4 {
-  font-family: var(--font-just-sans, var(--font-geist-sans));
-  color: var(--foreground);
-  margin-top: 0;
-  margin-bottom: 0.5rem;
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0 1rem;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color 150ms;
+  }
+  .btn-primary {
+    background: var(--color-foam);
+    color: var(--color-deep);
+  }
+  .btn-primary:hover {
+    background: #fff;
+  }
+  .btn-quiet {
+    background: var(--color-raised);
+    color: var(--color-ink);
+  }
+  .btn-quiet:hover {
+    background: var(--color-line);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+  }
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.5rem;
+    color: var(--color-soft);
+    transition: background-color 150ms, color 150ms;
+  }
+  .icon-btn:hover:not(:disabled) {
+    background: var(--color-raised);
+    color: var(--color-ink);
+  }
+  .icon-btn:disabled {
+    opacity: 0.35;
+  }
+  .field {
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.5rem;
+    background: var(--color-deep);
+    color: var(--color-ink);
+    font-size: 0.9375rem;
+  }
+  .field::placeholder {
+    color: var(--color-soft);
+  }
+  select.field option {
+    background: var(--color-panel);
+  }
+  /* Let phones scroll the page past the 3D view; sideways drags still turn it. */
+  .scene,
+  .scene * {
+    touch-action: pan-y !important;
+  }
 }
 
-h1 {
-  font-size: 2rem;
-  font-weight: 800;
-}
-h2 {
-  font-size: 1.5rem;
-  font-weight: 700;
-}
-h3 {
-  font-size: 1.25rem;
-  font-weight: 600;
+dialog::backdrop {
+  background: rgb(4 10 9 / 0.7);
 }
 
-/* Small adjustments for nav/brand text so it reads better */
-.brand {
-  font-family: var(--font-just-sans, var(--font-geist-sans));
-  font-weight: 700;
+.stream {
+  animation: stream 2.4s linear infinite;
+}
+@keyframes stream {
+  to {
+    stroke-dashoffset: -96;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

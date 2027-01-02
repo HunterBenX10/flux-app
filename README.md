@@ -8,25 +8,28 @@ Flux is a personal finance dashboard. It tracks transactions and budgets and tur
 
 ## Features
 
-- **3D 12-month trend**: income and spending bars for each month, built with Three.js / React Three Fiber. You can orbit, zoom, hover for amounts and click a month to open it.
-- **3D category ring**: an extruded donut for the selected month. Slice height shows how much was spent, and clicking a slice filters the transaction list.
-- **Budgets**: a limit for each category, editable inline, with progress bars that warn as you get close and show how far over you are.
-- **Transactions**: search, filter by category, paginate, add and delete. Every change runs through GraphQL mutations and updates every view.
-- **Performance**: the Three.js scene is code-split with `next/dynamic` and loads only on the dashboard. Apollo's normalized `InMemoryCache` (cache-and-network → cache-first) keeps month switching instant.
+- **Money flow**: income streams into each spending category and whatever is left over. Select a category to see its transactions.
+- **Your year in 3D**: income and spending bars for each month, built with Three.js / React Three Fiber. Drag to turn them, hover for amounts and click a month to open it.
+- **This month in 3D**: an extruded category ring where taller, brighter slices mean more spent.
+- **Fair comparisons**: a month still in progress is compared with the same days of the month before.
+- **Budgets**: a monthly limit for each category, sorted by how close you are to it.
+- **Transactions**: search, filter, add, edit and delete, with undo. Every change runs through GraphQL mutations and updates every view.
+- **Performance**: the Three.js scene is code-split with `next/dynamic`, and the landing page only downloads it when you scroll near it.
 
 ## Architecture
 
 ```
 app/
-  page.tsx               landing page
-  dashboard/page.tsx     dashboard (client, wrapped in ApolloProvider)
+  page.tsx               landing page, built from the real demo data
+  dashboard/             overview, transactions and budgets pages
   api/graphql/route.ts   Apollo Server 5 running as a Node.js route handler
 lib/graphql/
   schema.ts              typeDefs + resolvers (queries, mutations, aggregation)
   seed.ts                deterministic 12-month demo data generator
 lib/queries.ts           typed GraphQL documents used by the client
+components/charts/       money flow and sparkline (SVG)
 components/three/        React Three Fiber scenes
-components/dashboard/    stats, budgets, transactions UI
+components/dashboard/    shared state, navigation, transactions and budgets UI
 ```
 
 The GraphQL API runs in the same Next.js deployment, so a single free Vercel project hosts the frontend and the backend together. Each visitor gets an isolated in-memory demo dataset, keyed by a session id stored in `localStorage`. Visitors can't see each other's changes, and the data resets when the server restarts.

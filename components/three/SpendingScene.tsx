@@ -5,9 +5,17 @@ import { Billboard, Html, OrbitControls, Text } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { CategoryTotal, MonthSummary } from "@/lib/queries";
-import { colorFor, fmt, fmtShort, monthLabel } from "@/lib/format";
+import { fmt, fmtShort, monthLabel } from "@/lib/format";
 
 const FONT = "/fonts/Inter.ttf";
+const IN = "#2fae8f";
+const OUT = "#c9851a";
+const PANEL = "#11201f";
+// Below this width-to-height ratio the months sit closer together.
+const COMPACT = 1.4;
+
+// One hue, dim to bright: the more spent in a category, the brighter the slice.
+const ramp = (t: number) => `#${new THREE.Color("#5f4a24").lerp(new THREE.Color("#e39b2c"), t).getHexString()}`;
 
 export type SceneMode = "months" | "categories";
 
@@ -31,12 +39,12 @@ export default function SpendingScene(props: Props) {
       onPointerMissed={() => !isMonths && props.onSelectCategory(null)}
       key={props.mode}
     >
-      <color attach="background" args={["#05060a"]} />
-      <fog attach="fog" args={["#05060a", 26, 60]} />
+      <color attach="background" args={[PANEL]} />
+      <fog attach="fog" args={[PANEL, 26, 60]} />
       <ambientLight intensity={0.55} />
       <directionalLight position={[6, 12, 8]} intensity={1.4} />
-      <pointLight position={[-8, 6, -6]} intensity={30} color="#3b82f6" />
-      <gridHelper args={[40, 40, "#1e293b", "#0f172a"]} position={[0, -0.01, 0]} />
+      <pointLight position={[-8, 6, -6]} intensity={30} color="#9fe8d2" />
+      <gridHelper args={[40, 40, "#26403d", "#1a2d2b"]} position={[0, -0.01, 0]} />
       {isMonths ? (
         <MonthBars {...props} />
       ) : (
@@ -45,12 +53,11 @@ export default function SpendingScene(props: Props) {
       <FitCamera mode={props.mode} />
       <OrbitControls
         enablePan={false}
-        minDistance={7}
-        maxDistance={36}
+        enableZoom={false} // the wheel scrolls the page
         maxPolarAngle={Math.PI / 2.15}
-        autoRotate={!isMonths}
+        autoRotate={!isMonths && !matchMedia("(prefers-reduced-motion: reduce)").matches}
         autoRotateSpeed={0.6}
-        target={[0, isMonths ? 1.5 : 0, 0]}
+        target={[0, isMonths ? 2.8 : 0, 0]}
       />
     </Canvas>
   );
@@ -62,7 +69,7 @@ function FitCamera({ mode }: { mode: SceneMode }) {
   const aspect = size.width / size.height;
   useEffect(() => {
     const base = mode === "months" ? new THREE.Vector3(0, 6.5, 15) : new THREE.Vector3(0, 10.5, 8.5);
-    const k = mode === "months" ? Math.min(2.1, Math.max(1, 1.75 / aspect)) : Math.min(1.8, Math.max(1, 1.3 / aspect));
+    const k = mode === "months" ? Math.min(1.9, Math.max(1, (aspect < COMPACT ? 1.25 : 1.75) / aspect)) : Math.min(1.8, Math.max(1, 1.3 / aspect));
     camera.position.copy(base.multiplyScalar(k));
     camera.updateProjectionMatrix();
   }, [camera, aspect, mode]);
@@ -72,9 +79,12 @@ function FitCamera({ mode }: { mode: SceneMode }) {
 /* ---------------------------- Monthly bars ---------------------------- */
 
 function MonthBars({ summary, selectedMonth, onSelectMonth }: Props) {
+  const compact = useThree((s) => s.size.width / s.size.height < COMPACT);
   const max = Math.max(1, ...summary.flatMap((s) => [s.income, s.expenses]));
-  const spacing = 1.45;
+  const spacing = compact ? 1.06 : 1.45;
+  const tall = compact ? 9 : 6;
   const offset = ((summary.length - 1) * spacing) / 2;
+  const selectedIndex = summary.findIndex((s) => s.month === selectedMonth);
 
   return (
     <group>
@@ -84,18 +94,18 @@ function MonthBars({ summary, selectedMonth, onSelectMonth }: Props) {
         return (
           <group key={s.month} position={[x, 0, 0]}>
             <Bar
-              x={-0.27}
-              height={(s.income / max) * 6}
-              color="#10b981"
+              x={compact ? -0.22 : -0.27}
+              height={(s.income / max) * tall}
+              color={IN}
               dim={!selected}
               label={`${monthLabel(s.month)} income`}
               value={s.income}
               onClick={() => onSelectMonth(s.month)}
             />
             <Bar
-              x={0.27}
-              height={(s.expenses / max) * 6}
-              color={s.expenses > s.income ? "#ef4444" : "#3b82f6"}
+              x={compact ? 0.22 : 0.27}
+              height={(s.expenses / max) * tall}
+              color={OUT}
               dim={!selected}
               label={`${monthLabel(s.month)} spending`}
               value={s.expenses}
@@ -105,16 +115,17 @@ function MonthBars({ summary, selectedMonth, onSelectMonth }: Props) {
               font={FONT}
               position={[0, 0.02, 0.9]}
               rotation={[-Math.PI / 2, 0, 0]}
-              fontSize={0.4}
-              color={selected ? "#ffffff" : "#64748b"}
+              fontSize={compact ? 0.66 : 0.4}
+              color={selected ? "#eaf3ef" : "#a3b9b3"}
               anchorX="center"
             >
-              {monthLabel(s.month, "short")}
+              {/* No room for every name when compact: show alternate months. */}
+              {compact && !selected && (i - selectedIndex) % 2 ? "" : monthLabel(s.month, "short")}
             </Text>
             {selected && (
               <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                <planeGeometry args={[1.25, 1.25]} />
-                <meshBasicMaterial color="#3b82f6" transparent opacity={0.18} />
+                <planeGeometry args={[compact ? 1 : 1.25, 1.25]} />
+                <meshBasicMaterial color="#d3f2e6" transparent opacity={0.14} />
               </mesh>
             )}
           </group>
@@ -172,7 +183,7 @@ function Bar({
         document.body.style.cursor = "";
       }}
     >
-      <boxGeometry args={[0.46, 1, 0.46]} />
+      <boxGeometry args={[0.4, 1, 0.46]} />
       <meshStandardMaterial
         color={color}
         emissive={color}
@@ -184,8 +195,8 @@ function Bar({
       />
       {hover && (
         <Html center position={[0, 0.5, 0]} style={{ pointerEvents: "none" }} zIndexRange={[20, 0]}>
-          <div className="whitespace-nowrap rounded-lg border border-white/10 bg-black/85 px-3 py-1.5 text-xs text-white shadow-xl">
-            <div className="text-slate-400">{label}</div>
+          <div className="whitespace-nowrap rounded-lg bg-raised px-3 py-1.5 text-xs text-ink shadow-xl">
+            <div className="text-soft">{label}</div>
             <div className="font-semibold">{fmt(value)}</div>
           </div>
         </Html>
@@ -220,6 +231,7 @@ function CategoryRing({ breakdown, selectedCategory, onSelectCategory }: Props) 
           share={total ? s.total / total : 0}
           start={s.start}
           sweep={s.sweep}
+          color={ramp(Math.sqrt(s.total / max))}
           height={0.35 + Math.sqrt(s.total / max) * 1.9}
           selected={selectedCategory === s.category}
           dimmed={!!selectedCategory && selectedCategory !== s.category}
@@ -229,7 +241,7 @@ function CategoryRing({ breakdown, selectedCategory, onSelectCategory }: Props) 
       <Text font={FONT} position={[0, 0.05, -0.15]} rotation={[-Math.PI / 2, 0, 0]} fontSize={0.62} color="#ffffff" anchorX="center">
         {fmtShort(total)}
       </Text>
-      <Text font={FONT} position={[0, 0.05, 0.55]} rotation={[-Math.PI / 2, 0, 0]} fontSize={0.28} color="#94a3b8" anchorX="center">
+      <Text font={FONT} position={[0, 0.05, 0.55]} rotation={[-Math.PI / 2, 0, 0]} fontSize={0.28} color="#a3b9b3" anchorX="center">
         spent this month
       </Text>
     </group>
@@ -243,6 +255,7 @@ function Segment({
   start,
   sweep,
   height,
+  color,
   selected,
   dimmed,
   onSelect,
@@ -253,6 +266,7 @@ function Segment({
   start: number;
   sweep: number;
   height: number;
+  color: string;
   selected: boolean;
   dimmed: boolean;
   onSelect: () => void;
@@ -279,7 +293,6 @@ function Segment({
   const mid = start + sweep / 2;
   const dir = new THREE.Vector3(Math.cos(mid), 0, -Math.sin(mid));
   const lifted = selected || hover;
-  const color = colorFor(category);
 
   useFrame((_, dt) => {
     const g = group.current;

@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
-import { ApolloWrapper } from "@/lib/apollo";
-import Dashboard, { DashboardSkeleton } from "@/components/dashboard/Dashboard";
+import Overview from "@/components/dashboard/Overview";
 
-export const metadata: Metadata = {
-  title: "Dashboard | Flux",
-};
+export const metadata: Metadata = { title: "Overview | Flux" };
 
-export default function DashboardPage() {
-  return (
-    <ApolloWrapper fallback={<DashboardSkeleton />}>
-      <Dashboard />
-    </ApolloWrapper>
-  );
+export default function Page() {
+  return <Overview />;
 }
