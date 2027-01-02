@@ -1,6 +1,6 @@
 # Flux
 
-**Live demo:** _add your Vercel URL here_
+**Live demo:** https://flux-app-drab.vercel.app
 
 Flux is a personal finance dashboard. It tracks transactions and budgets and turns monthly spending into interactive 3D views.
 
