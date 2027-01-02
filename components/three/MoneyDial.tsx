@@ -95,9 +95,9 @@ export default function MoneyDial(props: Props) {
           <ambientLight intensity={0.35} />
           <directionalLight position={[-5, 7, 8]} intensity={1.6} />
           <Environment resolution={128} frames={1}>
-            <Lightformer position={[0, 6, 4]} scale={[10, 2, 1]} intensity={3} color="#eafff7" />
-            <Lightformer position={[-7, 0, 3]} rotation-y={Math.PI / 2} scale={[8, 2, 1]} intensity={2.5} color="#7be3c6" />
-            <Lightformer position={[7, -2, 3]} rotation-y={-Math.PI / 2} scale={[6, 1.5, 1]} intensity={2.5} color="#ffc56b" />
+            <Lightformer position={[0, 6, 4]} scale={[10, 1.2, 1]} intensity={1.3} color="#eafff7" />
+            <Lightformer position={[-7, 0, 3]} rotation-y={Math.PI / 2} scale={[8, 1.4, 1]} intensity={1.6} color="#7be3c6" />
+            <Lightformer position={[7, -2, 3]} rotation-y={-Math.PI / 2} scale={[6, 1.2, 1]} intensity={1.6} color="#ffc56b" />
           </Environment>
           <Dial {...props} motion={motion} />
         </Canvas>
@@ -375,7 +375,7 @@ function Slice({ name, value, share, start, sweep, color, depth, active, dimmed,
           pointerOff();
         }}
       >
-        <meshPhysicalMaterial ref={material} color={color} emissive={color} emissiveIntensity={0.14} metalness={0.55} roughness={0.24} clearcoat={1} clearcoatRoughness={0.12} />
+        <meshPhysicalMaterial ref={material} color={color} emissive={color} emissiveIntensity={0.14} metalness={0.35} roughness={0.38} clearcoat={0.5} clearcoatRoughness={0.2} />
       </mesh>
       {showLabel && (
         <Html center position={[Math.cos(mid) * 2.15, Math.sin(mid) * 2.15, 1.5]} style={{ pointerEvents: "none" }} zIndexRange={[20, 0]}>

@@ -9,8 +9,7 @@ Flux is a personal finance dashboard. It tracks transactions and budgets and tur
 ## Features
 
 - **Money flow**: income streams into each spending category and whatever is left over. Select a category to see its transactions.
-- **Your year in 3D**: income and spending bars for each month, built with Three.js / React Three Fiber. Drag to turn them, hover for amounts and click a month to open it.
-- **This month in 3D**: an extruded category ring where taller, brighter slices mean more spent.
+- **Money dial**: the month as a 3D ring, built with Three.js / React Three Fiber. Drag to spin it, pick a slice for its amount, or pick a month on the rim.
 - **Fair comparisons**: a month still in progress is compared with the same days of the month before.
 - **Budgets**: a monthly limit for each category, sorted by how close you are to it.
 - **Insights**: spending that's well above or below usual, price rises and the month's largest purchase.
